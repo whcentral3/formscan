@@ -68,9 +68,14 @@ tbody tr:nth-child(even){background:rgba(128,128,128,.07)}tbody tr{cursor:pointe
 .shd img{width:clamp(48px,6vw,84px);height:clamp(48px,6vw,84px);border-radius:16px;object-fit:contain;background:#fff;padding:3px;flex-shrink:0}
 .shy{font-size:clamp(16px,2.2vw,28px);font-weight:700;line-height:1.2}
 .shj{font-size:clamp(13px,1.6vw,20px);opacity:.9;margin-top:2px}
+/* TOMBOL PILIH FORM (halaman scanner publik) */
+#app.pub{flex-direction:column}
+.ptb{display:flex;gap:8px;padding:8px 12px;flex-wrap:wrap;background:var(--cd);border-bottom:3px solid var(--pc)}
+.ptb button{flex:1;min-width:120px;padding:12px 8px;font-size:clamp(13px,1.6vw,18px);font-weight:700;border-radius:10px;border:2px solid var(--pc);background:var(--cd);color:var(--pc);cursor:pointer}
+.ptb button.on{background:var(--pc);color:#fff}
 </style></head><body>
 <div id="lg0" style="display:flex;height:100vh;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--pc),#000)"><div class="card" style="width:330px;text-align:center"><img class="lg" width="60"><h2 class="an" style="margin:6px 0"></h2><small class="co"></small>
-<div style="display:grid;gap:8px;margin-top:12px"><small style="color:#6b7280">Versi v14 &#xB7; 08-12-2026</small><input id="lu" placeholder="Username" autocomplete="username"><div style="display:flex;gap:4px"><input id="lp" type="password" placeholder="Password" autocomplete="current-password" style="flex:1"><button class="btn" id="eye" type="button">&#x1F441;</button></div><button class="btn" id="lb" type="button">Masuk</button></div></div></div>
+<div style="display:grid;gap:8px;margin-top:12px"><small style="color:#6b7280">Versi v15 &#xB7; 08-12-2026</small><input id="lu" placeholder="Username" autocomplete="username"><div style="display:flex;gap:4px"><input id="lp" type="password" placeholder="Password" autocomplete="current-password" style="flex:1"><button class="btn" id="eye" type="button">&#x1F441;</button></div><button class="btn" id="lb" type="button">Masuk</button></div></div></div>
 <div id="app" hidden>
 <aside id="sb"><div class="hd"><img class="lg"><div class="t" style="flex:1"><div class="an"></div><small class="co" style="font-weight:400"></small></div><button id="cb" class="ic" style="background:rgba(255,255,255,.2);color:#fff">&#xAB;</button></div>
 <div id="nav"></div>
@@ -81,7 +86,7 @@ tbody tr:nth-child(even){background:rgba(128,128,128,.07)}tbody tr{cursor:pointe
 const $=s=>document.querySelector(s);
 const ST={g:k=>{try{return localStorage.getItem(k)}catch(e){}},s:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 let T=ST.g('t'),U=null,S={},cam=null,CUR='',MM=[],OP=-1;
-/* HALAMAN SCANNER PUBLIK: URL-exec?page=scanner&key=KUNCI (tanpa login, hanya Scanner Absensi) */
+/* HALAMAN SCANNER PUBLIK: URL-exec?page=scanner&key=KUNCI (tanpa login; tombol pilih form: Absensi, Acara, Pembelajaran, Sholat) */
 const QS=new URLSearchParams(location.search),HS=/^#scanner(?:[:=\/](.*))?$/.exec(location.hash),
  PG=window.__PG||QS.get('page')||(HS||/\/scanner\/?(index\.html)?$/i.test(location.pathname)?'scanner':''),KEY=window.__KEY||QS.get('key')||(HS&&HS[1]?decodeURIComponent(HS[1]):''),PUB=PG=='scanner';
 const LOGO='data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="%23fff"/><path d="M8 8h10v10H8zM22 8h10v10H22zM8 22h10v10H8zM24 24h6v6h-6z" fill="%236d28d9"/></svg>';
@@ -115,8 +120,8 @@ const raw=(fn,a)=>GS?new Promise((ok,no)=>google.script.run.withSuccessHandler(o
  ]).then(r=>r.text(),()=>{throw new Error('Gagal terhubung ke server. Cek URL API, Access: Anyone, dan New version.')})
  .then(t=>{let j;try{j=JSON.parse(t)}catch(e){throw new Error('Respon server bukan JSON. Deploy ulang: Execute as Me, Access Anyone, pilih New version.')}
   if(j.err)throw new Error(j.err);return j.r});
-/* halaman publik: hanya boleh membaca daftar Siswa/Staf dan scan absensi lewat fungsi publik (pakai KEY) */
-const pcall=(fn,...a)=>fn=='list'?raw('pubList',[KEY,a[0]]):fn=='scan'?raw('pubScan',[KEY,a[0]]):Promise.reject(new Error('Tidak tersedia di halaman scanner'));
+/* halaman publik: hanya boleh membaca daftar Siswa/Staf/Acara, jadwal sholat, dan scan lewat fungsi publik (pakai KEY) */
+const pcall=(fn,...a)=>fn=='list'?raw('pubList',[KEY,a[0]]):fn=='scan'?raw('pubScan',[KEY,a[0]]):fn=='jadwal'?raw('pubJadwal',[KEY]):Promise.reject(new Error('Tidak tersedia di halaman scanner'));
 const call=(fn,...a)=>PUB?pcall(fn,...a):raw(GS?'api':fn,GS?[T,fn,a]:a).catch(e=>{if(/SESSION/.test(e.message||e))out();throw e});
 const fd=s=>/^\d{4}-\d\d-\d\d/.test(s)?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4)+s.slice(10):s;
 const toast=(m,bad)=>{const d=document.createElement('div');d.style.cssText='padding:10px 14px;margin:4px;border-radius:8px;color:#fff;background:'+(bad?'#dc2626':'#16a34a');d.textContent=m;$('#toast').append(d);setTimeout(()=>d.remove(),4000)};
@@ -169,10 +174,19 @@ function start(){if(U.role=='user')U.role='supervisor';OP=-1;$('#lg0').hidden=tr
  const f=MM[0];go(f.p||f.c[0].p)}
 /* tidak ada login otomatis: sesi lama dibuang, pengguna wajib isi username & password lalu klik Masuk / Enter */
 ST.s('t',null);T=null;
-/* halaman scanner publik: sembunyikan login, tampilkan langsung form Scanner Absensi tanpa sidebar */
+/* halaman scanner publik: sembunyikan login, tampilkan tombol pilih form (Absensi, Acara, Pembelajaran, Sholat) tanpa sidebar */
 if(PUB)$('#lg0').hidden=true;
-function pubStart(){U={role:'scanner',nama:'Layar Scanner',username:'scanner'};$('#lg0').hidden=true;$('#app').hidden=false;$('#sb').hidden=true;$('#mh').hidden=true;CUR='scanner:absensi';
- scannerP('absensi').catch(e=>{$('#main').innerHTML='<div class="card" style="color:#dc2626">Gagal memuat: '+esc(e&&e.message||e)+'</div>'})}
+const PTAB=[['absensi','\uD83D\uDCCB Absensi'],['acara','\uD83C\uDF89 Acara'],['pembelajaran','\uD83D\uDCDA Pembelajaran'],['sholat','\uD83D\uDD4C Sholat']];
+function pubGo(k){stopCam();clearTimeout(window.__jt);CUR='scanner:'+k;
+ document.querySelectorAll('#ptb button').forEach(x=>x.classList.toggle('on',x.dataset.k==k));
+ scannerP(k).catch(e=>{$('#main').innerHTML='<div class="card" style="color:#dc2626">Gagal memuat: '+esc(e&&e.message||e)+'</div>'})}
+function pubStart(){U={role:'scanner',nama:'Layar Scanner',username:'scanner'};$('#lg0').hidden=true;$('#app').hidden=false;$('#sb').hidden=true;$('#mh').hidden=true;
+ $('#app').classList.add('pub');
+ if(!$('#ptb')){const b=document.createElement('div');b.className='ptb';b.id='ptb';
+  b.innerHTML=PTAB.map(x=>'<button type="button" data-k="'+x[0]+'">'+x[1]+'</button>').join('');
+  b.onclick=e=>{const x=e.target.closest('button');if(x)pubGo(x.dataset.k)};
+  $('#app').insertBefore(b,$('#main'))}
+ pubGo('absensi')}
 raw('pub',[]).then(s=>{S=s||{};apply()}).catch(()=>apply()).then(()=>{if(PUB)pubStart()});
 
 /* TABEL */
@@ -319,7 +333,7 @@ async function scannerP(k){
   MODES=k=='pembelajaran'?[['mulai','\u25B6\uFE0F Mulai Pembelajaran'],['selesai','\u23F9\uFE0F Selesai Pembelajaran']]:k=='sholat'?[['hadir','\u2705 Hadir']]:[['hadir','\u2705 Hadir'],['pulang','\uD83C\uDFE0 Pulang']].concat(AB?[['auto','\u23F1\uFE0F Otomatis']]:[]),
   HINT='Langkah 1: scan QR-Guru, lalu QR-Kelas',ML={hadir:'Hadir',pulang:'Pulang',mulai:'Mulai',selesai:'Selesai'};
  $('#main').innerHTML=`<div class="sg">
- <div>${AB?scHead():''}<div class="card"><h2>\uD83D\uDDA5\uFE0F Scanner ${NM}</h2><small style="color:var(--mu)">Form siaga: arahkan alat scanner ke kolom di bawah. Data tersimpan otomatis.</small>
+ <div>${scHead()}<div class="card"><h2>\uD83D\uDDA5\uFE0F Scanner ${NM}</h2><small style="color:var(--mu)">Form siaga: arahkan alat scanner ke kolom di bawah. Data tersimpan otomatis.</small>
   <div style="display:grid;gap:8px;margin:10px 0">${k=='acara'?`<label>Acara<select id="ac" style="width:100%">${A.map(a=>`<option value="${a.id}">${esc(a.nama+' \u2014 '+fd(a.tanggal)+' ('+(a.target||'Siswa')+')')}</option>`).join('')}</select></label>`:''}
   <div class="mb" id="mb">${MODES.map(m=>`<button type="button" data-m="${m[0]}">${m[1]}</button>`).join('')}</div>
   ${AB?'<small id="mi" style="color:var(--mu)"></small>':''}${INS?'<small id="pl" style="color:var(--mu)">Memuat data agar nama tampil instan\u2026</small>':''}
@@ -423,8 +437,8 @@ async function setP(){let LG=S.logo||'',HG=S.scanHdLogo||'',SK='';
  const mt=`<table><thead><tr><th>Menu</th>${RO.map(th).join('')}</tr></thead><tbody>${fl.map(x=>`<tr style="cursor:default"><td>${esc(x.l)}</td>${RO.map(r=>`<td style="text-align:center"><input type="checkbox" class="mc" data-r="${r}" data-p="${esc(x.p)}" ${menuOK(r,x.p)?'checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table>`;
  const pt=`<table><thead><tr><th>Data</th>${RO.map(th).join('')}</tr></thead><tbody>${Object.keys(RS).map(k=>`<tr style="cursor:default"><td>${esc(RL[k])}</td>${RO.map(r=>`<td style="text-align:center">${RS[k].split('').map(c=>`<label style="display:inline-flex;align-items:center;gap:2px;font-weight:400;margin-right:6px"><input type="checkbox" class="pc" data-r="${r}" data-t="${k}" data-c="${c}" style="margin:0" ${pm(r,k).includes(c)?'checked':''}>${CL[c]}</label>`).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
  $('#main').innerHTML=`<div class="card" style="max-width:640px"><h2>Setting Tampilan</h2><div style="display:grid;gap:8px;margin-top:10px"><label>Nama Aplikasi<input id="s1" style="width:100%" value="${esc(S.appName)}"></label><label>Nama Perusahaan<input id="s2" style="width:100%" value="${esc(S.company)}"></label><label>Logo<input type="file" id="s3" accept="image/*" style="width:100%"></label><label>Warna Aplikasi<input type="color" id="s4" value="${S.color||'#6d28d9'}"></label><label>Jenis Huruf<select id="s5" style="width:100%">${['Arial','Verdana','Tahoma','Calibri','Georgia','Times New Roman'].map(f=>`<option ${f==(S.font||'Arial')?'selected':''}>${f}</option>`).join('')}</select></label><label>Ukuran Huruf (px)<input id="s6" type="number" min="10" max="20" value="${S.size||13}"></label><label>Wilayah Jadwal Sholat<input id="s8" style="width:100%" value="${esc(S.sholatWilayah||'Cikarang Barat')}"></label><label>Latitude<input id="s9" style="width:100%" value="${esc(S.sholatLat||'-6.265')}"></label><label>Longitude<input id="s10" style="width:100%" value="${esc(S.sholatLon||'107.145')}"></label><label>Scan boleh mulai (menit sebelum adzan)<input id="s11" type="number" min="0" max="60" style="width:100%" value="${esc(S.sholatPre===undefined||S.sholatPre===''?15:S.sholatPre)}"></label><label>Waktu iqomah (menit): selisih sampai angka ini = Tepat Waktu, lebih = Terlambat<input id="s12" type="number" min="0" max="60" style="width:100%" value="${esc(S.sholatIqomah===undefined||S.sholatIqomah===''?7:S.sholatIqomah)}"></label>
- <div class="dh" style="margin:12px 0 0"><span class="di">\uD83D\uDDA5\uFE0F</span>Header Scanner Absensi</div><label>Tampilkan header<select id="s13" style="width:100%"><option value="1" ${S.scanHdOn==='0'?'':'selected'}>Ya</option><option value="0" ${S.scanHdOn==='0'?'selected':''}>Tidak</option></select></label><label>Nama Yayasan<input id="s14" style="width:100%" value="${esc(S.scanHdYayasan)}" placeholder="kosong = pakai Nama Perusahaan"></label><label>Judul Aplikasi (di header)<input id="s15" style="width:100%" value="${esc(S.scanHdJudul)}" placeholder="kosong = pakai Nama Aplikasi"></label><label>Logo Header (kosong = logo aplikasi)<input type="file" id="s16" accept="image/*" style="width:100%"></label><div style="display:flex;align-items:center;gap:8px"><img id="s16p" src="${esc(HG||S.logo||LOGO)}" width="48" height="48" style="border-radius:10px;background:#fff;object-fit:contain"><button type="button" class="btn" id="s16x" style="background:#6b7280">Pakai logo aplikasi</button></div>
- <div class="dh" style="margin:12px 0 0"><span class="di">\uD83D\uDD17</span>Halaman Scanner Publik (tanpa login)</div><label>Status<select id="s17" style="width:100%"><option value="1" ${S.scanPublik==='0'?'':'selected'}>Aktif</option><option value="0" ${S.scanPublik==='0'?'selected':''}>Nonaktif</option></select></label><label>Kunci akses (disarankan diisi, huruf/angka tanpa spasi)<input id="s18" style="width:100%" value="${esc(SK)}" placeholder="kosong = siapa pun yang tahu link bisa scan"></label><label>Link untuk layar scanner<div style="display:flex;gap:4px"><input id="s19" readonly style="flex:1"><button type="button" class="btn" id="s19c">Salin</button></div></label>
+ <div class="dh" style="margin:12px 0 0"><span class="di">\uD83D\uDDA5\uFE0F</span>Header Scanner (Absensi, Acara, Pembelajaran, Sholat)</div><label>Tampilkan header<select id="s13" style="width:100%"><option value="1" ${S.scanHdOn==='0'?'':'selected'}>Ya</option><option value="0" ${S.scanHdOn==='0'?'selected':''}>Tidak</option></select></label><label>Nama Yayasan<input id="s14" style="width:100%" value="${esc(S.scanHdYayasan)}" placeholder="kosong = pakai Nama Perusahaan"></label><label>Judul Aplikasi (di header)<input id="s15" style="width:100%" value="${esc(S.scanHdJudul)}" placeholder="kosong = pakai Nama Aplikasi"></label><label>Logo Header (kosong = logo aplikasi)<input type="file" id="s16" accept="image/*" style="width:100%"></label><div style="display:flex;align-items:center;gap:8px"><img id="s16p" src="${esc(HG||S.logo||LOGO)}" width="48" height="48" style="border-radius:10px;background:#fff;object-fit:contain"><button type="button" class="btn" id="s16x" style="background:#6b7280">Pakai logo aplikasi</button></div>
+ <div class="dh" style="margin:12px 0 0"><span class="di">\uD83D\uDD17</span>Halaman Scanner Publik (tanpa login)</div><label>Status<select id="s17" style="width:100%"><option value="1" ${S.scanPublik==='0'?'':'selected'}>Aktif</option><option value="0" ${S.scanPublik==='0'?'selected':''}>Nonaktif</option></select></label><label>Kunci akses (disarankan diisi, huruf/angka tanpa spasi)<input id="s18" style="width:100%" value="${esc(SK)}" placeholder="kosong = siapa pun yang tahu link bisa scan"></label><label>Link untuk layar scanner (ada tombol pilih form: Absensi, Acara, Pembelajaran, Sholat)<div style="display:flex;gap:4px"><input id="s19" readonly style="flex:1"><button type="button" class="btn" id="s19c">Salin</button></div></label>
  <label>Menu &amp; Submenu (JSON: l=label, i=icon, p=halaman, c=submenu, r=role)<textarea id="s7" rows="10" style="width:100%;font-family:monospace">${esc(JSON.stringify(menus(),null,1))}</textarea></label></div></div>
  <div class="card" style="margin-top:10px"><h2>Hak Akses Menu per Role</h2><small style="color:var(--mu)">Centang menu yang boleh terlihat. Admin selalu melihat semua menu; Pengguna &amp; Setting hanya untuk admin.</small><div class="tw" style="margin-top:8px">${mt}</div></div>
  <div class="card" style="margin-top:10px"><h2>Hak Akses Data per Role (Add / Edit / Delete)</h2><small style="color:var(--mu)">Add = tambah data, Edit = ubah data, Delete = hapus data. Scan &amp; Keterangan = boleh scan dan input Sakit/Ijin/Alpha. Admin selalu penuh.</small><div class="tw" style="margin-top:8px">${pt}</div></div>
