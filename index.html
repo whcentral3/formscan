@@ -132,7 +132,18 @@ if(ST.g('d'))document.body.classList.add('dark');
 function tog(){$('#sb').classList.toggle('c');nav()}
 function out(){T=null;ST.s('t',null);stopCam();$('#app').hidden=true;$('#lg0').hidden=false}
 function stopCam(){try{if(cam){cam.stop().catch(()=>{});cam=null}}catch(e){}}
-function beep(ok){try{const c=new(window.AudioContext||webkitAudioContext)(),o=c.createOscillator();o.frequency.value=ok?880:300;o.connect(c.destination);o.start();setTimeout(()=>{o.stop();c.close()},130)}catch(e){}}
+/* BUNYI SCAN: berhasil = "tit" pendek nyaring seperti scanner barcode; duplikat = tit-tit; gagal = nada rendah panjang. Bunyi hanya setelah server mengonfirmasi hasil. */
+let AC=null;
+const audio=()=>{try{if(!AC)AC=new(window.AudioContext||webkitAudioContext)();if(AC.state=='suspended')AC.resume();return AC}catch(e){return null}};
+['pointerdown','touchstart','keydown','click'].forEach(ev=>addEventListener(ev,()=>audio(),{passive:true}));
+function beep(ok){try{const c=audio();if(!c)return;const t=c.currentTime;
+ const tone=(f,st,d,ty,v)=>{const o=c.createOscillator(),g=c.createGain();o.type=ty;o.frequency.value=f;
+  g.gain.setValueAtTime(0.0001,t+st);g.gain.linearRampToValueAtTime(v,t+st+.004);g.gain.setValueAtTime(v,t+st+d-.015);g.gain.linearRampToValueAtTime(0.0001,t+st+d);
+  o.connect(g);g.connect(c.destination);o.start(t+st);o.stop(t+st+d+.02)};
+ if(ok===true||ok===1){tone(2400,0,.15,'square',1);try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}
+ else if(ok===2){tone(1300,0,.12,'square',.9);tone(1300,.2,.12,'square',.9);try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}}
+ else{tone(280,0,.45,'sawtooth',.9);try{navigator.vibrate&&navigator.vibrate([200,80,200])}catch(e){}}
+}catch(e){}}
 
 /* NAV */
 function nav(){const M=menus();const vis=x=>U.role=='admin'?(!x.r||x.r=='admin'):(x.r?x.r==U.role:menuOK(U.role,x.p));
@@ -357,7 +368,7 @@ async function scannerP(k){
  const box=(c,head,big,det)=>`<div style="border-radius:12px;overflow:hidden;border:3px solid ${c};margin-top:6px"><div style="background:${c};color:#fff;padding:10px 14px;font-weight:700;font-size:18px">${head}</div>${big?`<div class="bn" style="color:${c}">${esc(big)}</div>`:''}${det?`<div style="display:grid;grid-template-columns:auto 1fr;gap:6px 16px;padding:10px 14px 14px;font-size:18px">${Object.keys(LBL).filter(x=>det[x]).map(x=>`<b>${LBL[x]}</b><span>${esc(x=='waktu'?fd(det[x]):det[x])}</span>`).join('')}</div>`:''}</div>`;
  const drawH=()=>{const e=$('#sl');if(e)e.innerHTML=H.slice(0,50).map(h=>`<div style="color:${h.c}"><b>${h.t}</b> \u2014 ${esc(h.m)}</div>`).join('')};
  const run=(id,v,mode,loc)=>call('scan',{mode:pre+mode,text:v,acara:k=='acara'?$('#ac').value:'',guru:G,sholat:k=='sholat'?$('#shn').value:'',det:(loc&&k!='sholat')?0:1}).then(r=>{
-  const ok=r.ok,c=ok?(r.det&&r.det.status=='Terlambat'?'#d97706':'#16a34a'):r.dup?'#f59e0b':'#dc2626',det=r.det||(loc?ld(loc):null);beep(ok);
+  const ok=r.ok,c=ok?(r.det&&r.det.status=='Terlambat'?'#d97706':'#16a34a'):r.dup?'#f59e0b':'#dc2626',det=r.det||(loc?ld(loc):null);beep(ok?1:r.dup?2:0);
   if(r.step=='guru'){G=r.kode;$('#gu')&&($('#gu').textContent='Guru: '+r.nama+' \u2192 scan QR-Kelas')}
   else if(ok&&k=='pembelajaran')resetG();
   const h=H.find(x=>x.id==id);if(h){h.c=c;h.m=r.msg}drawH();
