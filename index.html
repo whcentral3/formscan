@@ -310,6 +310,12 @@ async function jadwalUI(){try{const j=await call('jadwal'),e=$('#jd');if(!e)retu
  e.innerHTML='<b>Jadwal '+esc(j.wilayah)+' - '+fd(j.tanggal)+'</b><div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px">'+SHN.map(x=>'<span'+(j.aktif==x?' style="color:var(--pc);font-weight:700"':'')+'>'+x+' '+esc(j.jadwal[x])+'</span>').join('')+'</div><small>Sekarang: '+(j.aktif?'waktu '+esc(j.aktif):'bukan waktu sholat wajib'+(j.next?' (berikutnya '+esc(j.next.nama)+' '+esc(j.next.waktu)+')':''))+' | sumber: '+esc(j.sumber)+'</small>';
  clearTimeout(window.__jt);window.__jt=setTimeout(jadwalUI,60000)}catch(x){const e=$('#jd');if(e)e.textContent='Jadwal gagal dimuat: '+x.message}}
 
+/* TOMBOL PINDAH FORM SCAN (Absensi / Acara / Pembelajaran / Sholat) langsung dari form, tanpa pindah halaman */
+function scTabs(k){const TK=[['absensi','\u2705 Absensi'],['acara','\uD83C\uDF89 Acara'],['pembelajaran','\uD83D\uDCDA Pembelajaran'],['sholat','\uD83D\uDD4C Sholat']].filter(x=>PUB||U.role=='admin'||menuOK(U.role,'scanner:'+x[0]));
+ return TK.length>1?`<div class="mb" id="tb" style="margin-bottom:10px;flex-wrap:wrap">${TK.map(x=>`<button type="button" data-k="${x[0]}" class="${x[0]==k?'on':''}" style="padding:10px 6px;font-size:14px;min-width:90px">${x[1]}</button>`).join('')}</div>`:''}
+function scTabsBind(k){const t=$('#tb');if(t)t.onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.k==k)return;
+ if(PUB)scannerP(b.dataset.k).catch(x=>{$('#main').innerHTML='<div class="card" style="color:#dc2626">Gagal memuat: '+esc(x&&x.message||x)+'</div>'});else go('scanner:'+b.dataset.k)}}
+
 /* HEADER FORM SCANNER ABSENSI: logo, nama yayasan, judul aplikasi (diatur di menu Setting) */
 function scHead(){if(S.scanHdOn==='0')return'';
  const lg=S.scanHdLogo||S.logo||LOGO,yy=S.scanHdYayasan||S.company||'',jd=S.scanHdJudul||S.appName||'QRSCAN App';
@@ -318,6 +324,7 @@ function scHead(){if(S.scanHdOn==='0')return'';
 /* SCANNER: 2 kolom. Kolom 1 = header (khusus Absensi) + form scanner (mode berupa tombol) + hasil scan besar. Kolom 2 = riwayat */
 async function scannerP(k){
  if(!PUB&&!can('a','Scan')){$('#main').innerHTML='<div class="card">Role Anda hanya dapat melihat data.</div>';return}
+ stopCam();clearInterval(window.__sti);clearTimeout(window.__jt);
  const AB=k=='absensi',INS=AB||k=='acara'||k=='sholat';
  let A=[],G='',Q=Promise.resolve(),H=[],SEQ=0,LAST=0,AUTO=AB,MO=k=='pembelajaran'?'mulai':'hadir',DIR={SISWA:{},STAF:{}};
  /* waktu WIB dari jam perangkat, dipakai untuk mode otomatis dan tampilan instan */
@@ -325,13 +332,13 @@ async function scannerP(k){
   ts=()=>{const d=wib();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds())},
   autoMo=()=>wib().getHours()>=12?'pulang':'hadir';
  if(AB)MO=autoMo();
- if(k=='acara'){A=(await call('list','Acara')).sort((a,b)=>a.tanggal<b.tanggal?1:-1);if(!A.length){$('#main').innerHTML='<div class="card">Belum ada acara. Buat dulu di menu Data > Acara.</div>';return}}
+ if(k=='acara'){A=(await call('list','Acara')).sort((a,b)=>a.tanggal<b.tanggal?1:-1);if(!A.length){$('#main').innerHTML='<div class="card">'+scTabs(k)+'Belum ada acara. Buat dulu di menu Data > Acara.</div>';scTabsBind(k);return}}
  const NM={absensi:'Absensi',acara:'Acara',pembelajaran:'Pembelajaran',sholat:'Sholat'}[k],pre=k=='pembelajaran'?'k_':k=='sholat'?'h_':'s_',
   LBL={tipe:'Tipe',kode:'NIS / NIP / Kode',kelas:'Kelas',jabatan:'Jabatan',lembaga:'Lembaga',acara:'Acara',sholat:'Sholat',jadwal:'Waktu Sholat',waktu:'Waktu',selisih:'Selisih',status:'Status'},
   MODES=k=='pembelajaran'?[['mulai','\u25B6\uFE0F Mulai Pembelajaran'],['selesai','\u23F9\uFE0F Selesai Pembelajaran']]:k=='sholat'?[['hadir','\u2705 Hadir']]:[['hadir','\u2705 Hadir'],['pulang','\uD83C\uDFE0 Pulang']].concat(AB?[['auto','\u23F1\uFE0F Otomatis']]:[]),
   HINT='Langkah 1: scan QR-Guru, lalu QR-Kelas',ML={hadir:'Hadir',pulang:'Pulang',mulai:'Mulai',selesai:'Selesai'};
  $('#main').innerHTML=`<div class="sg">
- <div>${AB?scHead():''}<div class="card"><h2>\uD83D\uDDA5\uFE0F Scanner ${NM}</h2><small style="color:var(--mu)">Form siaga: arahkan alat scanner ke kolom di bawah. Data tersimpan otomatis.</small>
+ <div>${AB?scHead():''}<div class="card">${scTabs(k)}<h2>\uD83D\uDDA5\uFE0F Scanner ${NM}</h2><small style="color:var(--mu)">Form siaga: arahkan alat scanner ke kolom di bawah. Data tersimpan otomatis.</small>
   <div style="display:grid;gap:8px;margin:10px 0">${k=='acara'?`<label>Acara<select id="ac" style="width:100%">${A.map(a=>`<option value="${a.id}">${esc(a.nama+' \u2014 '+fd(a.tanggal)+' ('+(a.target||'Siswa')+')')}</option>`).join('')}</select></label>`:''}
   <div class="mb" id="mb">${MODES.map(m=>`<button type="button" data-m="${m[0]}">${m[1]}</button>`).join('')}</div>
   ${AB?'<small id="mi" style="color:var(--mu)"></small>':''}${INS?'<small id="pl" style="color:var(--mu)">Memuat data agar nama tampil instan\u2026</small>':''}
@@ -341,10 +348,11 @@ async function scannerP(k){
   <div id="sd"></div></div></div>
  <div class="card"><h2>Riwayat Scan</h2><div id="sl" class="hl" style="color:var(--mu);margin-top:8px">Belum ada scan</div></div></div>`;
  if(k=='sholat')jadwalUI();
+ scTabsBind(k);
  const setOn=()=>{$('#mb').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.m=='auto'?AUTO:x.dataset.m==MO));
   const mi=$('#mi');if(mi)mi.textContent=AUTO?'Mode otomatis: Hadir sebelum jam 12:00, Pulang mulai jam 12:00. Sekarang: '+ML[MO]:'Mode manual: '+ML[MO]+' (klik Otomatis untuk kembali)'};
  const tick=()=>{if(!$('#mb')){clearInterval(TM);return}if(AUTO){const m=autoMo();if(m!=MO){MO=m;setOn()}}};
- const TM=AB?setInterval(tick,15000):0;
+ const TM=AB?setInterval(tick,15000):0;window.__sti=TM;
  setOn();
  /* data siswa & guru/pegawai dimuat di latar belakang supaya nama langsung tampil saat scan */
  if(INS)Promise.all([call('list','Siswa'),k=='sholat'?Promise.resolve([]):call('list','Staf')]).then(r=>{
